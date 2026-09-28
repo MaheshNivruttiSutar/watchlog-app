@@ -1,0 +1,78 @@
+import { Router, type Request, type Response } from 'express';
+import {
+  findUserByEmail,
+  findUserById,
+  toPublicUser,
+  verifyPassword,
+} from '../users.js';
+
+export const authRouter = Router();
+
+function parseLoginBody(body: unknown): { email: string; password: string } | null {
+  if (!body || typeof body !== 'object') {
+    return null;
+  }
+
+  const record = body as Record<string, unknown>;
+  const email = record.email;
+  const password = record.password;
+
+  if (typeof email !== 'string' || typeof password !== 'string') {
+    return null;
+  }
+
+  const trimmedEmail = email.trim();
+  if (!trimmedEmail || !password) {
+    return null;
+  }
+
+  return { email: trimmedEmail, password };
+}
+
+authRouter.post('/login', async (req: Request, res: Response) => {
+  const credentials = parseLoginBody(req.body);
+  if (!credentials) {
+    res.status(400).json({ error: 'Invalid request body' });
+    return;
+  }
+
+  const user = await findUserByEmail(credentials.email);
+  if (!user || !(await verifyPassword(user, credentials.password))) {
+    res.status(401).json({ error: 'Invalid credentials' });
+    return;
+  }
+
+  req.session.userId = user.id;
+  res.json({ user: toPublicUser(user) });
+});
+
+authRouter.get('/me', async (req: Request, res: Response) => {
+  const userId = req.session.userId;
+  if (userId === undefined) {
+    res.status(401).json({ error: 'Not authenticated' });
+    return;
+  }
+
+  const user = await findUserById(userId);
+  if (!user) {
+    req.session.destroy(() => {
+      res.status(401).json({ error: 'Not authenticated' });
+    });
+    return;
+  }
+
+  res.json({ user: toPublicUser(user) });
+});
+
+authRouter.post('/logout', (req: Request, res: Response) => {
+  req.session.destroy((err) => {
+    if (err) {
+      console.error('logName=sessionDestroyFailed, error=', err.message);
+      res.status(500).json({ error: 'Logout failed' });
+      return;
+    }
+
+    res.clearCookie('watchlog.sid');
+    res.status(204).send();
+  });
+});

@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:server": "npm --prefix server run dev",
     "dev:remote": "webpack serve --config webpack/remote.config.cjs --mode development",
     "dev:host": "npm --prefix host-shell run dev",
     "build": "vite build",
