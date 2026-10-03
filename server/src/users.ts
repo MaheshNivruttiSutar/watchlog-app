@@ -6,12 +6,13 @@ export type StoredUser = {
   firstName: string;
   lastName: string;
   email: string;
+  mobileNumber?: string;
   passwordHash: string;
 };
 
 export type PublicUser = Pick<
   StoredUser,
-  'id' | 'firstName' | 'lastName' | 'email'
+  'id' | 'firstName' | 'lastName' | 'email' | 'mobileNumber'
 >;
 
 const users: Omit<StoredUser, 'passwordHash'>[] = [
@@ -70,6 +71,7 @@ export function toPublicUser(user: StoredUser): PublicUser {
     firstName: user.firstName,
     lastName: user.lastName,
     email: user.email,
+    ...(user.mobileNumber !== undefined && { mobileNumber: user.mobileNumber }),
   };
 }
 
