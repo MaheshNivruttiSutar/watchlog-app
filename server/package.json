@@ -7,14 +7,17 @@
     "dev": "tsx watch src/index.ts",
     "start": "tsx src/index.ts",
     "type-check": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:smoke": "bash scripts/smoke-auth.sh",
+    "check:mongo": "tsx scripts/check-mongo.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.21.2",
-    "express-session": "^1.18.1"
+    "express-session": "^1.18.1",
+    "mongodb": "^6.12.0"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",

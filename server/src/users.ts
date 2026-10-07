@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs';
+import { type UserDocument, getUsersCollection } from './db.js';
 
-/** Demo users — same identities as the former client localStorage seed. */
 export type StoredUser = {
   id: number;
   firstName: string;
@@ -15,54 +15,19 @@ export type PublicUser = Pick<
   'id' | 'firstName' | 'lastName' | 'email' | 'mobileNumber'
 >;
 
-const users: Omit<StoredUser, 'passwordHash'>[] = [
-  {
-    id: 1,
-    firstName: 'Arjun',
-    lastName: 'Sharma',
-    email: 'arjunsharma@demo.com',
-  },
-  {
-    id: 2,
-    firstName: 'Sneha',
-    lastName: 'Patel',
-    email: 'snehapatel@demo.com',
-  },
-  {
-    id: 3,
-    firstName: 'Ravi',
-    lastName: 'Kumar',
-    email: 'ravikumar@demo.com',
-  },
-  {
-    id: 4,
-    firstName: 'Priya',
-    lastName: 'Singh',
-    email: 'priyasingh@demo.com',
-  },
-  {
-    id: 5,
-    firstName: 'Karan',
-    lastName: 'Mehta',
-    email: 'karanmehta@demo.com',
-  },
-];
-
-let cachedUsers: StoredUser[] | null = null;
-
-async function demoPasswordHash(): Promise<string> {
-  return bcrypt.hash('123', 10);
+function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
 }
 
-/** Load users with password hashes (computed once per process). */
-export async function getStoredUsers(): Promise<StoredUser[]> {
-  if (cachedUsers) {
-    return cachedUsers;
-  }
-
-  const passwordHash = await demoPasswordHash();
-  cachedUsers = users.map((user) => ({ ...user, passwordHash }));
-  return cachedUsers;
+function documentToStoredUser(doc: UserDocument): StoredUser {
+  return {
+    id: doc.id,
+    firstName: doc.firstName,
+    lastName: doc.lastName,
+    email: doc.email,
+    ...(doc.mobileNumber !== undefined && { mobileNumber: doc.mobileNumber }),
+    passwordHash: doc.passwordHash,
+  };
 }
 
 export function toPublicUser(user: StoredUser): PublicUser {
@@ -78,9 +43,14 @@ export function toPublicUser(user: StoredUser): PublicUser {
 export async function findUserByEmail(
   email: string,
 ): Promise<StoredUser | undefined> {
-  const normalized = email.trim().toLowerCase();
-  const all = await getStoredUsers();
-  return all.find((user) => user.email.toLowerCase() === normalized);
+  const normalized = normalizeEmail(email);
+  const doc = await getUsersCollection().findOne({ email: normalized });
+
+  if (!doc?.passwordHash) {
+    return undefined;
+  }
+
+  return documentToStoredUser(doc);
 }
 
 export async function verifyPassword(
@@ -93,6 +63,11 @@ export async function verifyPassword(
 export async function findUserById(
   id: number,
 ): Promise<StoredUser | undefined> {
-  const all = await getStoredUsers();
-  return all.find((user) => user.id === id);
+  const doc = await getUsersCollection().findOne({ id });
+
+  if (!doc?.passwordHash) {
+    return undefined;
+  }
+
+  return documentToStoredUser(doc);
 }

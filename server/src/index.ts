@@ -2,8 +2,9 @@ import cors from 'cors';
 import express from 'express';
 import session from 'express-session';
 import { config } from './config.js';
+import { connectMongo } from './db.js';
 import { authRouter } from './routes/auth.js';
-import { getStoredUsers } from './users.js';
+import { seedDemoUsers } from './seedDemoUsers.js';
 
 const app = express();
 
@@ -37,7 +38,8 @@ app.get('/health', (_req, res) => {
 app.use('/api/auth', authRouter);
 
 async function start(): Promise<void> {
-  await getStoredUsers();
+  await connectMongo();
+  await seedDemoUsers();
 
   app.listen(config.port, () => {
     console.info(
@@ -49,5 +51,10 @@ async function start(): Promise<void> {
 start().catch((err: unknown) => {
   const message = err instanceof Error ? err.message : 'Unknown error';
   console.error(`logName=serverStartFailed, error=${message}`);
+  if (message.includes('SSL') || message.includes('tls')) {
+    console.error(
+      'logName=mongoConnectionHint, hints=checkAtlasNetworkAccess,urlEncodeDbPassword,tryAutoSelectFamilyOff',
+    );
+  }
   process.exit(1);
 });
