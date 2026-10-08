@@ -4,9 +4,6 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import './i18n';
 import './styles/App.css';
-import { setLocalStorage } from './data/localStorage';
-
-setLocalStorage(); // seed users into browser storage
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

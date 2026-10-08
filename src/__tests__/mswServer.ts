@@ -4,7 +4,31 @@ import { setupServer } from 'msw/node';
 export const openLibrarySearchUrl =
   'https://openlibrary.org/search.json';
 
+const demoUser = {
+  id: 1,
+  firstName: 'Arjun',
+  lastName: 'Sharma',
+  email: 'arjunsharma@demo.com',
+};
+
 export const server = setupServer(
+  http.get('/api/auth/me', () =>
+    HttpResponse.json({ error: 'Not authenticated' }, { status: 401 }),
+  ),
+  http.post('/api/auth/login', async ({ request }) => {
+    const body = (await request.json()) as {
+      email?: string;
+      password?: string;
+    };
+    if (
+      body.email === 'arjunsharma@demo.com' &&
+      body.password === '123'
+    ) {
+      return HttpResponse.json({ user: demoUser });
+    }
+    return HttpResponse.json({ error: 'Invalid credentials' }, { status: 401 });
+  }),
+  http.post('/api/auth/logout', () => new HttpResponse(null, { status: 204 })),
   http.get(openLibrarySearchUrl, () =>
     HttpResponse.json({ docs: [] }),
   ),

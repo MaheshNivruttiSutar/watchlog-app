@@ -43,8 +43,12 @@ function App() {
       <AuthProvider>
         <AppLayout />
       </AuthProvider>
-      {import.meta.env.DEV ? (
-        <ReactQueryDevtools initialIsOpen buttonPosition="bottom-left" />
+      {import.meta.env.DEV &&
+      import.meta.env.WATCHLOG_BUNDLER !== 'webpack' ? (
+        <ReactQueryDevtools
+          initialIsOpen={false}
+          buttonPosition="bottom-left"
+        />
       ) : null}
     </QueryClientProvider>
   );

@@ -1,41 +1,69 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
-import { getLocalStorage, type User } from '../data/localStorage';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from 'react';
+import * as authApi from '../api/auth';
+import type { PublicUser } from '../api/auth';
 
 /**
- * Fake login for practice.
- * currentUser is null until login succeeds with a matching user from localStorage.
+ * Session lives in an HttpOnly cookie; React only holds the public user profile.
  */
 const AuthContext = createContext<{
-  currentUser: User | null;
-  login: (username: string, password: string) => boolean;
-  logout: () => void;
+  currentUser: PublicUser | null;
+  isLoading: boolean;
+  login: (email: string, password: string) => Promise<PublicUser | null>;
+  logout: () => Promise<void>;
 } | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [currentUser, setCurrentUser] = useState<PublicUser | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
-  function login(username: string, password: string): boolean {
-    const users = getLocalStorage();
-    const user = users.find(
-      (storedUser) => storedUser.email === username && storedUser.password === password,
-    );
+  useEffect(() => {
+    let cancelled = false;
 
-    // Expected user mistake — return false so the UI can show a message.
-    // Reserve throw for programming mistakes (e.g. useAuth outside AuthProvider).
-    if (!user) {
-      return false;
+    authApi
+      .getMe()
+      .then((user) => {
+        if (!cancelled) {
+          setCurrentUser(user);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setCurrentUser(null);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const login = useCallback(async (email: string, password: string) => {
+    const user = await authApi.login(email, password);
+    if (user) {
+      setCurrentUser(user);
     }
+    return user;
+  }, []);
 
-    setCurrentUser(user);
-    return true;
-  }
-
-  function logout() {
+  const logout = useCallback(async () => {
+    await authApi.logout();
     setCurrentUser(null);
-  }
+  }, []);
 
   return (
-    <AuthContext.Provider value={{ currentUser, login, logout }}>
+    <AuthContext.Provider value={{ currentUser, isLoading, login, logout }}>
       {children}
     </AuthContext.Provider>
   );
@@ -50,3 +78,5 @@ export function useAuth() {
 
   return context;
 }
+
+export type { PublicUser };

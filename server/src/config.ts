@@ -1,6 +1,6 @@
 import './loadEnv.js';
 
-const DEFAULT_PORT = 3001;
+const DEFAULT_PORT = 3002;
 const DEFAULT_CLIENT_ORIGIN = 'http://localhost:5173';
 const DEFAULT_MONGODB_DB_NAME = 'watchlog';
 

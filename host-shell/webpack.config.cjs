@@ -3,6 +3,7 @@ const HtmlWebpackPlugin = require('html-webpack-plugin');
 const { ModuleFederationPlugin } = require('webpack').container;
 const { getSharedSingletons } = require('../webpack/sharedSingletons.cjs');
 const { withBundleAnalyzer } = require('../webpack/analyzer.cjs');
+const { getDevApiProxyConfig } = require('../webpack/devApiProxy.cjs');
 
 const hostPort = 3000;
 const remoteEntryUrl = 'http://localhost:3001/remoteEntry.js';
@@ -65,6 +66,7 @@ module.exports = (env = {}, argv) => {
       headers: {
         'Access-Control-Allow-Origin': '*',
       },
+      proxy: getDevApiProxyConfig(),
     },
   };
 };

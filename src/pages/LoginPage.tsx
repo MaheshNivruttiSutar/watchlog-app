@@ -6,11 +6,21 @@ import { btnPrimary } from '../styles/ui';
 
 function LoginPage() {
   const { t } = useTranslation();
-  const { login, currentUser } = useAuth();
+  const { login, currentUser, isLoading } = useAuth();
   const navigate = useNavigate();
   const usernameRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const [hasError, setHasError] = useState(false);
+  const [networkError, setNetworkError] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  if (isLoading) {
+    return (
+      <p className="p-page text-muted" aria-live="polite">
+        {t('common.loading')}
+      </p>
+    );
+  }
 
   if (currentUser) {
     return (
@@ -20,20 +30,29 @@ function LoginPage() {
     );
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setHasError(false);
+    setNetworkError(false);
+    setIsSubmitting(true);
 
     const username = usernameRef.current?.value.trim() ?? '';
     const password = passwordRef.current?.value ?? '';
-    const ok = login(username, password);
 
-    if (!ok) {
-      setHasError(true);
-      return;
+    try {
+      const user = await login(username, password);
+
+      if (!user) {
+        setHasError(true);
+        return;
+      }
+
+      navigate('/add');
+    } catch {
+      setNetworkError(true);
+    } finally {
+      setIsSubmitting(false);
     }
-
-    navigate('/add');
   }
 
   const inputClass =
@@ -61,6 +80,7 @@ function LoginPage() {
           id="login-email"
           ref={usernameRef}
           autoComplete="email"
+          disabled={isSubmitting}
         />
         <label htmlFor="login-password" className="block mt-4 mb-1 text-sm font-medium text-foreground">
           {t('login.password')}
@@ -77,14 +97,24 @@ function LoginPage() {
           id="login-password"
           ref={passwordRef}
           autoComplete="current-password"
+          disabled={isSubmitting}
         />
         {hasError ? (
           <p id="login-error" className="mt-3 text-sm text-danger" role="alert">
             {t('login.invalidCredentials')}
           </p>
         ) : null}
-        <button type="submit" className={`${btnPrimary} block w-full mt-4`}>
-          {t('login.submit')}
+        {networkError ? (
+          <p className="mt-3 text-sm text-danger" role="alert">
+            {t('login.networkError')}
+          </p>
+        ) : null}
+        <button
+          type="submit"
+          className={`${btnPrimary} block w-full mt-4`}
+          disabled={isSubmitting}
+        >
+          {isSubmitting ? t('login.submitting') : t('login.submit')}
         </button>
       </form>
     </div>

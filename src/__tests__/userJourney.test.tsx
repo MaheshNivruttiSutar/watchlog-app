@@ -4,7 +4,6 @@ import { http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
 import App from '../App';
-import { setLocalStorage } from '../data/localStorage';
 import { queryClient } from '../query/queryClient';
 import {
   loadWatchlist,
@@ -15,7 +14,6 @@ import { openLibrarySearchUrl, server } from './mswServer';
 describe('WatchLog user journey', () => {
   beforeEach(() => {
     queryClient.clear();
-    setLocalStorage();
     saveWatchlist([]);
   });
 
@@ -44,7 +42,7 @@ describe('WatchLog user journey', () => {
       </MemoryRouter>,
     );
 
-    const emailInput = screen.getByRole('textbox', { name: /email/i });
+    const emailInput = await screen.findByRole('textbox', { name: /email/i });
     const passwordInput = screen.getByLabelText(/password/i);
     await user.type(emailInput, 'wrong@example.com');
     await user.type(passwordInput, 'wrong');

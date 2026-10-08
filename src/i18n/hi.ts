@@ -92,12 +92,14 @@ export const hi: Translations = {
     title: 'लॉग इन',
     alreadyLoggedIn: 'आप पहले से लॉग इन हैं।',
     instructions:
-      'Stage 3 के लिए नकली लॉगिन — लोकल स्टोरेज से ईमेल और पासवर्ड का उपयोग करें (जैसे arjunsharma@demo.com / 123)।',
+      'WatchLog खाते से साइन इन करें (डेमो: arjunsharma@demo.com / 123)। सर्वर सुरक्षित सेशन कुकी सेट करता है।',
     email: 'ईमेल',
     emailPlaceholder: 'अपना ईमेल दर्ज करें',
     password: 'पासवर्ड',
     passwordPlaceholder: 'अपना पासवर्ड दर्ज करें',
     invalidCredentials: 'ईमेल या पासवर्ड गलत है',
+    networkError: 'सर्वर तक नहीं पहुँच सके। क्या API चल रही है?',
+    submitting: 'साइन इन हो रहा है…',
     submit: 'लॉग इन',
   },
   notFound: {

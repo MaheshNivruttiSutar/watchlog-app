@@ -65,7 +65,13 @@ function Sidebar() {
         </div>
 
         {currentUser ? (
-          <button type="button" onClick={logout} className={sidebarActionClass}>
+          <button
+            type="button"
+            onClick={() => {
+              void logout();
+            }}
+            className={sidebarActionClass}
+          >
             {t('auth.logOut')}
           </button>
         ) : (

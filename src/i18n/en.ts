@@ -92,12 +92,14 @@ export const en = {
     title: 'Login',
     alreadyLoggedIn: 'You are already logged in.',
     instructions:
-      'Fake login for Stage 3 — use an email and password from local storage (e.g. arjunsharma@demo.com / 123).',
+      'Sign in with your WatchLog account (demo: arjunsharma@demo.com / 123). The server sets a secure session cookie.',
     email: 'Email',
     emailPlaceholder: 'Enter your email',
     password: 'Password',
     passwordPlaceholder: 'Enter your password',
     invalidCredentials: 'Invalid email or password',
+    networkError: 'Could not reach the server. Is the API running?',
+    submitting: 'Signing in…',
     submit: 'Log in',
   },
   notFound: {

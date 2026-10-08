@@ -25,7 +25,7 @@ Common fixes: re-copy `MONGODB_URI` from Atlas (Connect → Drivers), URL-encode
 
 ```bash
 npm run dev
-# Listens on http://localhost:3001 (or PORT from .env)
+# Listens on http://localhost:3002 by default (or PORT from .env)
 ```
 
 From the repo root:
@@ -76,7 +76,7 @@ Demo users use password `123` (same emails as the former client seed).
 | `SESSION_SECRET` | yes | — |
 | `MONGODB_URI` | yes | — |
 | `MONGODB_DB_NAME` | no | `watchlog` |
-| `PORT` | no | `3001` |
+| `PORT` | no | `3002` (use 3002 when webpack remote uses 3001) |
 | `CLIENT_ORIGIN` | no | `http://localhost:5173` |
 | `NODE_ENV` | no | `development` |
 

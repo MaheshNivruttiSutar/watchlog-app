@@ -6,6 +6,7 @@ const HtmlWebpackPlugin = require('html-webpack-plugin');
 const { ModuleFederationPlugin } = webpack.container;
 const { getSharedSingletons } = require('./sharedSingletons.cjs');
 const { withBundleAnalyzer } = require('./analyzer.cjs');
+const { getDevApiProxyConfig } = require('./devApiProxy.cjs');
 
 const projectRoot = path.resolve(__dirname, '..');
 const parsedEnvironment =
@@ -85,6 +86,7 @@ module.exports = (env = {}, argv) => {
           DEV: isDevelopment,
           PROD: !isDevelopment,
           MODE: mode,
+          WATCHLOG_BUNDLER: 'webpack',
           VITE_TMDB_API_KEY:
             parsedEnvironment.VITE_TMDB_API_KEY ??
             parsedEnvironment.TMDB_API_KEY ??
@@ -103,6 +105,7 @@ module.exports = (env = {}, argv) => {
       headers: {
         'Access-Control-Allow-Origin': '*',
       },
+      proxy: getDevApiProxyConfig(),
     },
   };
 };
