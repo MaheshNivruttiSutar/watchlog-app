@@ -9,6 +9,7 @@ import ListPage from './pages/ListPage';
 import DetailPage from './pages/DetailPage';
 import AddEditPage from './pages/AddEditPage';
 import LoginPage from './pages/LoginPage';
+import SignupPage from './pages/SignupPage';
 import NotFoundPage from './pages/NotFoundPage';
 import { queryClient } from './query/queryClient';
 
@@ -22,6 +23,7 @@ function AppLayout() {
           <Route path="/watchlist" element={<ListPage />} />
           <Route path="/items/:id" element={<DetailPage />} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/signup" element={<SignupPage />} />
           <Route
             path="/add"
             element={

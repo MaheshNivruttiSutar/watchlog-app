@@ -1,9 +1,11 @@
 import { Router, type Request, type Response } from 'express';
 import {
+  createUser,
   findUserByEmail,
   findUserById,
   toPublicUser,
   verifyPassword,
+  type CreateUserInput,
 } from '../users.js';
 
 export const authRouter = Router();
@@ -28,6 +30,51 @@ function parseLoginBody(body: unknown): { email: string; password: string } | nu
 
   return { email: trimmedEmail, password };
 }
+
+function parseRegisterBody(body: unknown): CreateUserInput | null {
+  if (!body || typeof body !== 'object') {
+    return null;
+  }
+
+  const record = body as Record<string, unknown>;
+  const email = record.email;
+  const password = record.password;
+  const firstName = record.firstName;
+  const lastName = record.lastName;
+
+  if (
+    typeof email !== 'string' ||
+    typeof password !== 'string' ||
+    typeof firstName !== 'string' ||
+    typeof lastName !== 'string'
+  ) {
+    return null;
+  }
+
+  return { email, password, firstName, lastName };
+}
+
+authRouter.post('/register', async (req: Request, res: Response) => {
+  const input = parseRegisterBody(req.body);
+  if (!input) {
+    res.status(400).json({ error: 'Invalid request body' });
+    return;
+  }
+
+  const result = await createUser(input);
+  if (!result.success) {
+    if (result.error === 'duplicate_email') {
+      res.status(409).json({ error: 'Email already registered' });
+      return;
+    }
+
+    res.status(400).json({ error: 'Invalid request body' });
+    return;
+  }
+
+  req.session.userId = result.user.id;
+  res.status(201).json({ user: toPublicUser(result.user) });
+});
 
 authRouter.post('/login', async (req: Request, res: Response) => {
   const credentials = parseLoginBody(req.body);

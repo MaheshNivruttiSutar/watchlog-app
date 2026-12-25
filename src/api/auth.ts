@@ -57,6 +57,38 @@ export async function login(
   return data.user ?? null;
 }
 
+export type RegisterResult = PublicUser | 'duplicate';
+
+/** Creates an account and session on success; duplicate email returns `'duplicate'`. */
+export async function register(
+  email: string,
+  password: string,
+  firstName: string,
+  lastName: string,
+): Promise<RegisterResult> {
+  const response = await fetch(`${AUTH_BASE}/register`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password, firstName, lastName }),
+  });
+
+  if (response.status === 409) {
+    return 'duplicate';
+  }
+
+  if (!response.ok) {
+    throw new Error(`Register failed with status ${response.status}`);
+  }
+
+  const data = (await response.json()) as { user?: PublicUser };
+  if (!data.user) {
+    throw new Error('Register failed: missing user in response');
+  }
+
+  return data.user;
+}
+
 export async function logout(): Promise<void> {
   const response = await fetch(`${AUTH_BASE}/logout`, {
     method: 'POST',

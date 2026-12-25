@@ -65,6 +65,7 @@ Demo users use password `123` (same emails as the former client seed).
 | Method | Path | Description |
 |--------|------|-------------|
 | GET | `/health` | Liveness |
+| POST | `/api/auth/register` | JSON `{ email, password, firstName, lastName }` → 201, sets session cookie |
 | POST | `/api/auth/login` | JSON `{ email, password }` → sets session cookie |
 | GET | `/api/auth/me` | Current user or 401 |
 | POST | `/api/auth/logout` | Clears session |

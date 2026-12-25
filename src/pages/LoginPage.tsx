@@ -1,8 +1,8 @@
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import { useRef, useState, type FormEvent } from 'react';
-import { btnPrimary } from '../styles/ui';
+import { btnPrimary, textLink } from '../styles/ui';
 
 function LoginPage() {
   const { t } = useTranslation();
@@ -117,6 +117,12 @@ function LoginPage() {
           {isSubmitting ? t('login.submitting') : t('login.submit')}
         </button>
       </form>
+      <p className="mt-6 text-center text-sm text-muted">
+        {t('login.noAccount')}{' '}
+        <Link to="/signup" className={textLink}>
+          {t('login.signUp')}
+        </Link>
+      </p>
     </div>
   );
 }

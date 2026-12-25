@@ -71,3 +71,76 @@ export async function findUserById(
 
   return documentToStoredUser(doc);
 }
+
+export type CreateUserInput = {
+  email: string;
+  password: string;
+  firstName: string;
+  lastName: string;
+};
+
+export type ParsedCreateUserInput = {
+  email: string;
+  password: string;
+  firstName: string;
+  lastName: string;
+};
+
+export type CreateUserResult =
+  | { success: true; user: StoredUser }
+  | { success: false; error: 'duplicate_email' | 'invalid_input' };
+
+/** Validates and normalizes signup fields (no I/O). */
+export function parseCreateUserInput(
+  input: CreateUserInput,
+): ParsedCreateUserInput | null {
+  const email = normalizeEmail(input.email);
+  const firstName = input.firstName.trim();
+  const lastName = input.lastName.trim();
+  const password = input.password;
+
+  if (!email || !password || !firstName || !lastName) {
+    return null;
+  }
+
+  return { email, password, firstName, lastName };
+}
+
+async function allocateNextUserId(): Promise<number> {
+  const [latest] = await getUsersCollection()
+    .find()
+    .sort({ id: -1 })
+    .limit(1)
+    .toArray();
+
+  return (latest?.id ?? 0) + 1;
+}
+
+export async function createUser(
+  input: CreateUserInput,
+): Promise<CreateUserResult> {
+  const parsed = parseCreateUserInput(input);
+  if (!parsed) {
+    return { success: false, error: 'invalid_input' };
+  }
+
+  const existing = await findUserByEmail(parsed.email);
+  if (existing) {
+    return { success: false, error: 'duplicate_email' };
+  }
+
+  const passwordHash = await bcrypt.hash(parsed.password, 10);
+  const id = await allocateNextUserId();
+
+  const document: UserDocument = {
+    id,
+    firstName: parsed.firstName,
+    lastName: parsed.lastName,
+    email: parsed.email,
+    passwordHash,
+  };
+
+  await getUsersCollection().insertOne(document);
+
+  return { success: true, user: documentToStoredUser(document) };
+}
