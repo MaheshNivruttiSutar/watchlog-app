@@ -1,10 +1,8 @@
 # WatchLog — Stage 11
 
-Stage 10 built the **Express auth API** and made login/signup work **locally** (Vite/Webpack proxy → `localhost:3002` → MongoDB). Stage 11 makes that API usable from the **deployed UI** (Vercel) by hosting Express on **Render**.
+Stage 10 built the **Express auth API** and made login/signup work **locally** (Vite/Webpack proxy → `localhost:3002` → MongoDB). Stage 11 makes that API usable from the **deployed UI** (Vercel) by hosting Express on **Render** and fronting it with a **same-origin Vercel rewrite**.
 
-This document is the **stage plan**. Implementation steps will be filled in when we execute them — do not treat the “Implementation (TBD)” section as done work.
-
-Watchlist data stays **unchanged**: still browser `localStorage`. Stage 11 is about **where the auth API runs** and **how the frontend reaches it**, not about new product features.
+Watchlist data stays **unchanged**: still browser `localStorage`. Stage 11 is about **where the auth API runs** and **how the frontend reaches it**.
 
 ---
 
@@ -13,113 +11,160 @@ Watchlist data stays **unchanged**: still browser `localStorage`. Stage 11 is ab
 | Environment | UI | API (`server/`) | Signup / login |
 |-------------|----|-----------------|----------------|
 | Local | Vite `5173` (or MF remote) | Express on `3002` via dev proxy | Works |
-| Production today | Vercel static site | **Not deployed** | Fails: `Could not reach the server` |
+| Production (before Stage 11) | Vercel static site | **Not deployed** | Fails: `Could not reach the server` |
 
-On Vercel, `fetch('/api/auth/...')` hits the **same origin** as the SPA. There is no Express process and no Vite proxy in production, so `/api/auth/register` returns **404**. MongoDB env vars and Atlas IP allowlists on the **frontend** project do not start the API.
-
----
-
-## Before vs after (intended)
-
-| Topic | Stage 10 (today) | Stage 11 (goal) |
-|-------|------------------|-----------------|
-| API host | Laptop only (`npm run dev:server`) | **Render** web service running `server/` |
-| Frontend → API | Same-origin `/api` via **dev proxy only** | Production UI talks to the **Render URL** (exact wiring TBD) |
-| API env | `server/.env` locally | Render env: `MONGODB_URI`, `SESSION_SECRET`, `CLIENT_ORIGIN`, `NODE_ENV`, etc. |
-| CORS / cookies | `CLIENT_ORIGIN` ≈ `http://localhost:5173` | `CLIENT_ORIGIN` must allow the **Vercel** origin; cookie `secure` / `sameSite` may need production tuning |
-| Atlas network | Dev machine IP (or temporary `0.0.0.0/0`) | Allow **Render egress** (or Atlas-safe access pattern) |
+On Vercel, `fetch('/api/auth/...')` hit the SPA origin. With no Express and no Vite proxy, `/api/auth/register` returned **404**. MongoDB env vars on the **frontend** project do not start the API.
 
 ---
 
-## Architecture (target)
+## Before vs after
+
+| Topic | Stage 10 | Stage 11 |
+|-------|----------|----------|
+| API host | Laptop only (`npm run dev:server`) | **Render** web service (`server/`) |
+| Frontend → API (prod) | Relative `/api` → 404 on Vercel | Relative `/api` → **Vercel rewrite** → Render |
+| Frontend → API (local) | Vite/Webpack proxy → `3002` | **Unchanged** |
+| API env | `server/.env` locally | Render dashboard env |
+| Cookies | `SameSite=Lax` + local HTTP | Same; `Secure` when `NODE_ENV=production`; `trust proxy` on Render |
+| Atlas | Dev machine IP | Allow Render egress (often `0.0.0.0/0` on free tier) |
+
+---
+
+## Architecture
 
 ```
 Browser (https://watchlog-app.vercel.app)
-  fetch(…/api/auth/…)   ← base URL strategy TBD in implementation
+  fetch('/api/auth/…', { credentials: 'include' })
        │
        ▼
-Express on Render (https://<service>.onrender.com)
+Vercel rewrite (same origin)
+  /api/*  → https://YOUR-SERVICE.onrender.com/api/*
+  /health → https://YOUR-SERVICE.onrender.com/health
+       │
+       ▼
+Express on Render
+  trust proxy + session (HttpOnly cookie watchlog.sid)
   CORS + credentials for CLIENT_ORIGIN (= Vercel URL)
-  express-session cookie (HttpOnly; secure in production)
   /health, /api/auth/register | login | me | logout
        │
        ▼
-MongoDB Atlas
-  database: watchlog
-  collection: users
+MongoDB Atlas (watchlog.users)
 ```
 
-Local development should keep working: Vite/Webpack proxy → local Express remains the Stage 10 path unless we deliberately change it.
+**Why rewrite instead of calling Render from the browser?**  
+Cross-site cookies need `SameSite=None` and fight browser third-party cookie rules. With a rewrite, the browser thinks the API is on `vercel.app` — first-party cookie, same mental model as the local Vite proxy.
+
+**Optional escape hatch:** set `VITE_API_BASE_URL` to the Render origin only if you deliberately bypass the rewrite (cross-origin). Leave it **unset** for local + Vercel rewrite.
 
 ---
 
-## Scope for this stage
+## Code changes (what and why)
 
-**In scope (when we implement):**
+| Change | Why |
+|--------|-----|
+| `app.set('trust proxy', 1)` + session `proxy: true` | Render terminates TLS; without trust proxy, `Secure` cookies may not stick |
+| `VITE_API_BASE_URL` → `AUTH_BASE` in `src/api/auth.ts` | Env-based API origin; empty default keeps `/api/auth` |
+| `vercel.json` rewrites | Production same-origin proxy to Render |
+| `render.yaml` | Documents Render root dir, build/start, health path |
+| Docs / `.env.example` | Exact env tables and deploy steps |
 
-- Deploy `server/` as a Render **Web Service**
-- Configure Render environment variables from `server/.env.example` / Stage 10 docs
-- Point the production React app at the Render API (approach TBD: env-based API base URL, reverse proxy, or similar)
-- Confirm `CLIENT_ORIGIN`, CORS, and session cookies work across Vercel ↔ Render (or document known limits)
-- Smoke-check: `/health`, register, login, `/me`, logout from the live UI
-- Document runbooks in this file and/or `server/README.md`
-
-**Out of scope (unless we explicitly expand later):**
-
-- Moving watchlist data to MongoDB
-- Replacing Vercel for the frontend
-- Celigo-style `env.yaml` / org deploy pipelines
-- Full Module Federation production hosting on Render
+Local Vite (`vite.config.ts`) and Webpack (`webpack/devApiProxy.cjs`) proxies are **unchanged**.
 
 ---
 
-## Implementation (TBD)
+## Environment variables
 
-Details will be written here once we choose the exact approach. Expected decision points:
+### Render (API) — secrets live here
 
-1. **Render service setup** — root directory (`server/`), build/start commands, Node version, free vs paid instance
-2. **How the browser finds the API** — e.g. `VITE_API_BASE_URL` (or similar) vs same-origin rewrite on Vercel
-3. **Cookies across origins** — same-site vs cross-site (`sameSite`, `secure`, CORS `credentials`)
-4. **Secrets** — `SESSION_SECRET`, `MONGODB_URI` only on Render (never in the client bundle)
-5. **Verification checklist** — curl against Render + signup on Vercel
+| Variable | Required | Notes |
+|----------|----------|--------|
+| `NODE_ENV` | yes | `production` |
+| `SESSION_SECRET` | yes | Long random string (not the local placeholder) |
+| `MONGODB_URI` | yes | Atlas SRV URI |
+| `MONGODB_DB_NAME` | no | Default `watchlog` |
+| `CLIENT_ORIGIN` | yes in prod | `https://watchlog-app.vercel.app` (no trailing slash) |
+| `PORT` | no | Render injects this — do not hardcode |
+| `MONGODB_TLS_INSECURE` | no | Must stay unset / false in production |
 
-> Stop here until implementation is requested. Scaffold only: this markdown + `stage-11` branch.
+### Vercel (UI)
 
----
+| Variable | Required | Notes |
+|----------|----------|--------|
+| `VITE_TMDB_API_KEY` | as today | Client-visible |
+| `VITE_API_BASE_URL` | **leave unset** with rewrite | Empty → relative `/api/auth` |
+| `SESSION_SECRET` / `MONGODB_URI` | **do not set** | Useless on a static SPA; risk of confusion |
 
-## Starting point (already in the repo from Stage 10)
+The Render hostname goes in `vercel.json` (or Vercel dashboard rewrites). It is not a Mongo secret.
 
-| Path | Role |
-|------|------|
-| `server/` | Express app, Mongo users, session auth |
-| `server/README.md` | Local setup, ports, curl smoke |
-| `src/api/auth.ts` | Client fetch to `/api/auth` (relative today) |
-| `vite.config.ts` / `webpack/devApiProxy.cjs` | Dev-only `/api` proxy → `localhost:3002` |
-| Vercel | Hosts the Vite **static** build only |
+### Atlas
 
----
-
-## Success criteria (draft)
-
-When Stage 11 is done:
-
-1. `GET https://<render-host>/health` returns `{ ok: true }`
-2. Signup / login from `https://watchlog-app.vercel.app` succeeds without “Could not reach the server”
-3. Session cookie is set and `GET /api/auth/me` returns the logged-in user after refresh
-4. Local `npm run dev` + `npm run dev:server` still work as in Stage 10
-5. This file documents the real Render URL pattern, env vars, and how to redeploy
+Allow Render to reach the cluster. Free Render egress IPs are not fixed; Atlas **Network Access** `0.0.0.0/0` is common for demos. Tighter lists need static outbound IPs (paid networking).
 
 ---
 
-## Commands (local reminder — unchanged until we implement)
+## Render service settings
+
+| Setting | Value |
+|---------|--------|
+| Root Directory | `server` |
+| Build Command | `npm install` |
+| Start Command | `npm start` (`tsx src/index.ts`) |
+| Health Check Path | `/health` |
+
+Blueprint: [`render.yaml`](render.yaml). Still set `MONGODB_URI` and `CLIENT_ORIGIN` in the dashboard (`sync: false`).
+
+---
+
+## Step-by-step deployment
+
+1. Push this branch (`stage-11`) so Render/Vercel can build from git.
+2. **Render:** New Web Service → connect the repo → Root Directory `server` → Build `npm install` → Start `npm start` → set the Render env table → deploy. Or apply `render.yaml` as a Blueprint and fill synced secrets.
+3. Confirm health:
+   ```bash
+   curl https://YOUR-SERVICE.onrender.com/health
+   # → {"ok":true}
+   ```
+4. Replace `YOUR-SERVICE` in [`vercel.json`](vercel.json) with the real Render hostname; commit and redeploy Vercel (or configure the same rewrite in the Vercel dashboard).
+5. Confirm health **through** Vercel (same-origin path):
+   ```bash
+   curl https://watchlog-app.vercel.app/health
+   # → {"ok":true}
+   ```
+6. Atlas Network Access allows Render connectivity.
+7. On the live UI: signup → login → refresh (session via `/me`) → open a protected route (`/add`) → logout.
+8. Local: `npm run dev` + `npm run dev:server` with **no** `VITE_API_BASE_URL` still works.
+
+---
+
+## Verification checklist
+
+- [ ] Local: login / signup / logout / protected routes unchanged
+- [ ] Render: `GET /health` → `{ ok: true }`
+- [ ] Render: smoke register/login (curl with cookie jar) against the Render URL
+- [ ] Vercel: `GET /health` proxies to Render
+- [ ] Vercel UI: signup, login, refresh keeps session, logout clears it
+- [ ] DevTools: `/api/auth/*` requests are on the **vercel.app** origin; cookie `watchlog.sid` is HttpOnly
+- [ ] No `SESSION_SECRET` / `MONGODB_URI` in git or in `VITE_*` client env
+
+---
+
+## Known limits
+
+| Limit | Notes |
+|-------|--------|
+| Free Render cold start | First request after idle can take ~30–60s; may look like a network error — retry or use always-on |
+| MemoryStore sessions | Lost on process restart; not shared across instances — OK for one free web service |
+| `vercel.json` placeholder | Must replace `YOUR-SERVICE` before production auth works through Vercel |
+
+---
+
+## Local commands (unchanged)
 
 ```bash
-# UI
-npm run dev
-
-# API
-npm run dev:server
-# or: cd server && npm run dev
+npm run dev          # UI — proxies /api → localhost:3002
+npm run dev:server   # API
 ```
 
-Production / Render commands will be added in the implementation pass.
+```bash
+cd server && npm run test:smoke
+```

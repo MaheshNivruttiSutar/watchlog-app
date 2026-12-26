@@ -7,7 +7,9 @@ export type PublicUser = {
   mobileNumber?: string;
 };
 
-const AUTH_BASE = '/api/auth';
+/** Empty in local + Vercel rewrite; set only to call the API origin directly. */
+const API_ORIGIN = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
+const AUTH_BASE = `${API_ORIGIN}/api/auth`;
 
 async function parseUserResponse(
   response: Response,

@@ -1,0 +1,22 @@
+# Render Blueprint for the WatchLog Express API (Stage 11).
+# Secrets (SESSION_SECRET, MONGODB_URI) must be set in the Render dashboard
+# or via `envVarGroups` — never commit real values.
+services:
+  - type: web
+    name: watchlog-api
+    runtime: node
+    rootDir: server
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_DB_NAME
+        value: watchlog
+      - key: CLIENT_ORIGIN
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: MONGODB_URI
+        sync: false

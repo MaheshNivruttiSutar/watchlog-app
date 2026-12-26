@@ -8,6 +8,9 @@ import { seedDemoUsers } from './seedDemoUsers.js';
 
 const app = express();
 
+// Render (and Vercel→Render) terminate TLS; trust one hop so secure cookies work.
+app.set('trust proxy', 1);
+
 app.use(
   cors({
     origin: config.clientOrigin,
@@ -22,6 +25,7 @@ app.use(
     secret: config.sessionSecret,
     resave: false,
     saveUninitialized: false,
+    proxy: true,
     cookie: {
       httpOnly: true,
       sameSite: 'lax',

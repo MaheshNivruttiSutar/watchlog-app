@@ -1,6 +1,9 @@
-# WatchLog API (Stage 10)
+# WatchLog API (Stage 10 + Stage 11)
 
 Express server for session-based auth with **HttpOnly** cookies.
+
+- **Local:** run on port `3002` (default); Vite/Webpack proxy `/api` here.
+- **Production:** deploy this package on **Render**; Vercel rewrites `/api` and `/health` to the Render URL (same-origin cookies).
 
 ## Setup
 
@@ -21,7 +24,7 @@ npm run check:mongo
 
 Common fixes: re-copy `MONGODB_URI` from Atlas (Connect → Drivers), URL-encode `@` `#` in the DB password, add your IP under Atlas **Network Access**, use `PORT=3002` when webpack remote uses 3001.
 
-## Run
+## Run (local)
 
 ```bash
 npm run dev
@@ -37,6 +40,46 @@ npm run dev:server
 ## Port
 
 Webpack **remote** uses port **3001**. Set `PORT=3002` in `.env` for this API so both can run together.
+
+On **Render**, do not set `PORT` yourself — the platform injects it. The app already reads `process.env.PORT` in `src/config.ts`.
+
+## Deploy on Render (Stage 11)
+
+| Setting | Value |
+|---------|--------|
+| Root Directory | `server` |
+| Build Command | `npm install` |
+| Start Command | `npm start` |
+| Health Check Path | `/health` |
+
+Repo Blueprint: [`../render.yaml`](../render.yaml).
+
+### Render environment
+
+| Variable | Required | Notes |
+|----------|----------|--------|
+| `NODE_ENV` | yes | `production` |
+| `SESSION_SECRET` | yes | Long random string |
+| `MONGODB_URI` | yes | Atlas URI |
+| `CLIENT_ORIGIN` | yes | `https://watchlog-app.vercel.app` (no trailing slash) |
+| `MONGODB_DB_NAME` | no | Default `watchlog` |
+| `PORT` | no | Set by Render |
+| `MONGODB_TLS_INSECURE` | no | Never in production |
+
+After deploy:
+
+```bash
+curl https://YOUR-SERVICE.onrender.com/health
+# → {"ok":true}
+```
+
+Then put that hostname into repo-root [`vercel.json`](../vercel.json) rewrites and redeploy Vercel. Full steps: [`../STAGE-11.md`](../STAGE-11.md).
+
+Production hardening already in `src/index.ts`:
+
+- `trust proxy` (TLS terminated at the load balancer)
+- session `proxy: true` with `secure` cookies when `NODE_ENV=production`
+- CORS `credentials: true` for `CLIENT_ORIGIN`
 
 ## Verify auth
 
@@ -64,7 +107,7 @@ Demo users use password `123` (same emails as the former client seed).
 
 | Method | Path | Description |
 |--------|------|-------------|
-| GET | `/health` | Liveness |
+| GET | `/health` | Liveness (`{ ok: true }`) — use for Render health checks |
 | POST | `/api/auth/register` | JSON `{ email, password, firstName, lastName }` → 201, sets session cookie |
 | POST | `/api/auth/login` | JSON `{ email, password }` → sets session cookie |
 | GET | `/api/auth/me` | Current user or 401 |
