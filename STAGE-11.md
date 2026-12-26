@@ -107,9 +107,11 @@ Allow Render to reach the cluster. Free Render egress IPs are not fixed; Atlas *
 | Setting | Value |
 |---------|--------|
 | Root Directory | `server` |
-| Build Command | `npm install` |
+| Build Command | `npm install && npm run build` |
 | Start Command | `npm start` (`tsx src/index.ts`) |
 | Health Check Path | `/health` |
+
+`build` is typecheck-only (`tsc --noEmit`). Runtime still uses **tsx**. If the Render UI defaults to `npm run build`, that script must exist in `server/package.json` (it does now).
 
 Blueprint: [`render.yaml`](render.yaml). Still set `MONGODB_URI` and `CLIENT_ORIGIN` in the dashboard (`sync: false`).
 

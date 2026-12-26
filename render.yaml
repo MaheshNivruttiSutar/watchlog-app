@@ -6,7 +6,8 @@ services:
     name: watchlog-api
     runtime: node
     rootDir: server
-    buildCommand: npm install
+    # Render UI defaults to `npm run build`; server has a typecheck-only build (runtime uses tsx).
+    buildCommand: npm install && npm run build
     startCommand: npm start
     healthCheckPath: /health
     envVars:

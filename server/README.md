@@ -48,9 +48,11 @@ On **Render**, do not set `PORT` yourself — the platform injects it. The app a
 | Setting | Value |
 |---------|--------|
 | Root Directory | `server` |
-| Build Command | `npm install` |
+| Build Command | `npm install && npm run build` (or leave Render’s default `npm run build` after install) |
 | Start Command | `npm start` |
 | Health Check Path | `/health` |
+
+`npm run build` runs `tsc --noEmit` (typecheck only). The process still starts with **tsx** — there is no compiled `dist/` output.
 
 Repo Blueprint: [`../render.yaml`](../render.yaml).
 
