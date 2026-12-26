@@ -52,7 +52,7 @@ On **Render**, do not set `PORT` yourself — the platform injects it. The app a
 | Start Command | `npm start` |
 | Health Check Path | `/health` |
 
-`npm run build` is a **no-op** (no `dist/`). Runtime uses **tsx**. Do not run `tsc` on Render: production `npm install` skips `devDependencies` (`typescript`, `@types/node`), which caused `TS2688 Cannot find type definition file for 'node'`. Typecheck locally with `npm run type-check`.
+`npm run build` is a **no-op** (no `dist/`). Runtime uses **tsx**, which is in **`dependencies`** (not `devDependencies`) so production `npm install` still installs it. Do not run `tsc` on Render: production installs skip `devDependencies` (`typescript`, `@types/*`). Typecheck locally with `npm run type-check`.
 
 Repo Blueprint: [`../render.yaml`](../render.yaml).
 
