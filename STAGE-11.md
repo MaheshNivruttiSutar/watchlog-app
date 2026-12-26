@@ -107,11 +107,11 @@ Allow Render to reach the cluster. Free Render egress IPs are not fixed; Atlas *
 | Setting | Value |
 |---------|--------|
 | Root Directory | `server` |
-| Build Command | `npm install && npm run build` |
+| Build Command | `npm install` |
 | Start Command | `npm start` (`tsx src/index.ts`) |
 | Health Check Path | `/health` |
 
-`build` is typecheck-only (`tsc --noEmit`). Runtime still uses **tsx**. If the Render UI defaults to `npm run build`, that script must exist in `server/package.json` (it does now).
+`npm run build` exists as a **no-op** so Render’s default “run build after install” succeeds. Runtime uses **tsx** (no compile emit). Do **not** run `tsc` on Render: with `NODE_ENV=production`, `npm install` omits `devDependencies`, so `@types/node` / `typescript` are missing and `tsc` fails with `TS2688`. Run `npm run type-check` locally instead.
 
 Blueprint: [`render.yaml`](render.yaml). Still set `MONGODB_URI` and `CLIENT_ORIGIN` in the dashboard (`sync: false`).
 

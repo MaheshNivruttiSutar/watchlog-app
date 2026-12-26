@@ -6,8 +6,10 @@ services:
     name: watchlog-api
     runtime: node
     rootDir: server
-    # Render UI defaults to `npm run build`; server has a typecheck-only build (runtime uses tsx).
-    buildCommand: npm install && npm run build
+    # Render sets NODE_ENV=production during install, so devDependencies
+    # (typescript, @types/*) are omitted — do not run tsc in build.
+    # `npm run build` is a no-op so Render's default build script still succeeds.
+    buildCommand: npm install
     startCommand: npm start
     healthCheckPath: /health
     envVars:
