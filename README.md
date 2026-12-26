@@ -1,8 +1,16 @@
 # WatchLog — Personal Movie & Book Watchlist
 
-React multi-page app (Vite) with a TypeScript data layer, routing, fake auth, and theme support.
+React multi-page app (Vite + TypeScript) with an **Express auth API**, **MongoDB** users, and **HttpOnly session cookies**. Search Open Library / TMDB, save a watchlist, and track progress on a dashboard.
 
-Track movies and books: search Open Library / TMDB, add them to a watchlist, update status and rating, and see progress on a dashboard.
+| Surface | URL |
+|---------|-----|
+| Live app | https://watchlog-app.vercel.app |
+| API health | https://watchlog-app.onrender.com/health |
+| Repo | https://github.com/MaheshNivruttiSutar/watchlog-app |
+
+**Auth (production):** the browser calls same-origin `/api/*` on Vercel; `vercel.json` rewrites those requests to the Render API so session cookies stay first-party. Locally, Vite (and Webpack MF) proxy `/api` → Express on port **3002**.
+
+Watchlist items still live in the browser (`localStorage`). Auth is server-side.
 
 ## Features
 
@@ -10,24 +18,44 @@ Track movies and books: search Open Library / TMDB, add them to a watchlist, upd
 - **Search** (`/add`) — popular titles + search; **login required**
 - **Watchlist** (`/watchlist`) — filter by type and status
 - **Item detail** (`/items/:id`) — status, rating, remove
-- **Login** (`/login`) — demo users seeded into `localStorage`
+- **Sign up** (`/signup`) / **Log in** (`/login`) — Express + MongoDB + session cookie
 - **Theme toggle** — light / dark via sidebar
+- **i18n** — English / Hindi
 - **404 page** — unknown routes
+
+## Architecture (short)
+
+```
+Local:     Browser → Vite proxy /api → Express :3002 → MongoDB Atlas
+Production: Browser → Vercel /api rewrite → Render Express → MongoDB Atlas
+```
+
+Stage write-ups: [STAGE-10.md](STAGE-10.md) (auth API), [STAGE-11.md](STAGE-11.md) (Render + Vercel rewrite).
 
 ## Setup
 
 ```bash
+# UI
 npm install
-cp .env.example .env   # optional — needed for movie search
+cp .env.example .env          # TMDB key for movie search
+
+# API
+cd server
+npm install
+cp .env.example .env          # SESSION_SECRET + MONGODB_URI
+cd ..
 ```
+
+You need **two processes** for login/signup locally: the Vite app and the Express server.
 
 ## Scripts
 
 | Command | What it does |
 |---------|--------------|
-| `npm run dev` | Start the React app (Vite) |
-| `npm run dev:remote` | Start WatchLog as a Module Federation remote on port 3001 |
-| `npm run dev:host` | Start the host shell on port 3000 (requires the remote) |
+| `npm run dev` | Start the React app (Vite); proxies `/api` → `:3002` |
+| `npm run dev:server` | Start the Express auth API (`server/`) |
+| `npm run dev:remote` | Module Federation remote on port 3001 |
+| `npm run dev:host` | Host shell on port 3000 (requires the remote) |
 | `npm run build` | Build the React app for production (`dist/`) |
 | `npm run build:remote` | Build the Module Federation remote (`dist-remote/`) |
 | `npm run build:host` | Build the host shell (`host-shell/dist/`) |
@@ -38,30 +66,42 @@ cp .env.example .env   # optional — needed for movie search
 | `npm test` | Unit tests (mocked APIs, offline) |
 | `npm run test:watch` | Vitest in watch mode |
 | `npm run test:coverage` | Run the suite and enforce 80% coverage thresholds |
-| `npm run test:live` | Live API smoke test (builds `lib/`, then hits Open Library + TMDB) |
+| `npm run test:live` | Live API smoke test (Open Library + TMDB) |
+
+Server-only: `cd server && npm test`, `npm run test:smoke`, `npm run check:mongo`. See [server/README.md](server/README.md).
 
 ## Environment variables
 
-Book search works without any setup. For movies:
+### UI (repo root `.env`)
+
+Book search works without setup. For movies:
 
 1. Get a free API key from [TMDB](https://www.themoviedb.org/settings/api)
-   - Sign up → Settings → API → Request API Key → choose **Developer**
-2. Copy `.env.example` to `.env` and set both keys (same value):
+2. Copy `.env.example` to `.env`:
 
 ```env
 TMDB_API_KEY=your_key_here
 VITE_TMDB_API_KEY=your_key_here
 ```
 
-- `TMDB_API_KEY` — used by Node (unit tests, live test script)
-- `VITE_TMDB_API_KEY` — used by the browser (React app via Vite)
+Optional: `VITE_API_BASE_URL` — leave **unset** for same-origin `/api` (local proxy + Vercel rewrite).
 
-> `.env` is git-ignored. Use `.env.example` as a template.
-> `VITE_*` vars are bundled for the browser — TMDB keys are meant for client use with rate limits; do not treat them as server-only secrets.
+> `VITE_*` vars are bundled for the browser. Never put `SESSION_SECRET` or `MONGODB_URI` in `VITE_*`.
+
+### API (`server/.env`)
+
+| Variable | Required | Notes |
+|----------|----------|--------|
+| `SESSION_SECRET` | yes | Session signing secret |
+| `MONGODB_URI` | yes | Atlas connection string |
+| `MONGODB_DB_NAME` | no | Default `watchlog` |
+| `PORT` | no | Default `3002` (Render injects `PORT` in production) |
+| `CLIENT_ORIGIN` | no | Default `http://localhost:5173`; production: `https://watchlog-app.vercel.app` |
+| `NODE_ENV` | no | `production` enables secure cookies |
 
 ## Demo login
 
-On startup, demo users are written to `localStorage`. Use any of these on `/login`:
+With the API running, demo users are upserted into MongoDB on startup (password **`123`**):
 
 | Email | Password |
 |-------|----------|
@@ -71,17 +111,33 @@ On startup, demo users are written to `localStorage`. Use any of these on `/logi
 | `priyasingh@demo.com` | `123` |
 | `karanmehta@demo.com` | `123` |
 
-This is **fake auth for practice** (in-memory session, passwords in client storage). It is not secure and is not for production.
+Or create an account on `/signup`. Passwords are **bcrypt-hashed on the server**; the browser only keeps a public profile. Session id lives in the HttpOnly cookie `watchlog.sid`.
 
-After login, you are sent to `/add` (Search). Visiting Search while logged out redirects to `/login`.
+After login/signup you are sent to `/add` (Search). Visiting Search while logged out redirects to `/login`.
 
-## Run the React app
+## Run locally
 
 ```bash
+# Terminal 1 — API
+npm run dev:server
+
+# Terminal 2 — UI
 npm run dev
 ```
 
-Open the URL shown in the terminal (usually `http://localhost:5173`).
+Open the URL shown by Vite (usually `http://localhost:5173`).
+
+Health check: `curl http://localhost:3002/health` → `{"ok":true}`.
+
+## Production deploy (Stage 11)
+
+| Piece | Host | Role |
+|-------|------|------|
+| SPA | **Vercel** | Static UI + rewrite `/api/*` and `/health` → Render |
+| API | **Render** | Express (`server/`), Root Directory `server`, Start `npm start` |
+| Data | **MongoDB Atlas** | `users` collection |
+
+Set secrets on **Render only** (`SESSION_SECRET`, `MONGODB_URI`, `CLIENT_ORIGIN`, `NODE_ENV=production`). Leave `VITE_API_BASE_URL` unset on Vercel. Details: [STAGE-11.md](STAGE-11.md), [server/README.md](server/README.md).
 
 ## Run as a Module Federation remote
 
@@ -89,27 +145,13 @@ Open the URL shown in the terminal (usually `http://localhost:5173`).
 npm run dev:remote
 ```
 
-Open `http://localhost:3001` to run WatchLog by itself. The federation
-container is available at `http://localhost:3001/remoteEntry.js` and exposes
-`./WatchLogApp` from the remote named `watchlog`.
-
-To load that remote from the independent host shell:
+Open `http://localhost:3001`. Federation container: `http://localhost:3001/remoteEntry.js` (`watchlog` → `./WatchLogApp`). Keep the API on **3002** so the webpack `/api` proxy works.
 
 ```bash
-cd host-shell
-npm install
-npm run dev
+npm run dev:host   # after npm install in host-shell/
 ```
 
-Or from the repo root: `npm run dev:host` (after `npm install` in `host-shell`).
-Open `http://localhost:3000`. Keep the remote running on port 3001.
-
-Both Webpack configs share React, React DOM, and `react-router-dom` as
-singletons (`webpack/sharedSingletons.cjs`) so the host and remote do not
-mount two copies of React.
-
-Bundle analysis (item 5): `npm run analyze:mf`. Findings:
-[docs/STAGE-8-BUNDLE-ANALYSIS.md](docs/STAGE-8-BUNDLE-ANALYSIS.md).
+Open `http://localhost:3000`. Singletons: `webpack/sharedSingletons.cjs`. Bundle notes: [docs/STAGE-8-BUNDLE-ANALYSIS.md](docs/STAGE-8-BUNDLE-ANALYSIS.md).
 
 ### Routes
 
@@ -119,64 +161,41 @@ Bundle analysis (item 5): `npm run analyze:mf`. Findings:
 | `/watchlist` | Watchlist list + filters | Public |
 | `/items/:id` | Item detail | Public |
 | `/add` | Search / add | Protected |
-| `/login` | Login | Public |
+| `/login` | Log in | Public |
+| `/signup` | Sign up | Public |
 | `*` | Not found | Public |
 
 ## Live API test (local)
 
-Hits real book + movie APIs (not mocked). Useful to verify your TMDB key and network.
+Hits real book + movie APIs (not mocked):
 
 ```bash
 npm run test:live
 ```
 
-This runs `npm run build` then `node scripts/test-search.mjs`.
-
-**What it checks:**
-
-- Book search (Open Library) — e.g. "hobbit"
-- Movie search (TMDB) — e.g. "inception"
-- Popular movies + books
-
-**Expected output:**
-
-```
-WatchLog — Live API Test
-========================
-TMDB key configured: yes
-
-✅ Book search (Open Library) — 10 result(s)
-✅ Movie search (TMDB) — 20 result(s)
-✅ Popular movies (TMDB) — ...
-✅ Popular books (Open Library) — ...
-
-Done.
-```
-
-If movie tests fail with a network/timeout error, books may still pass — check DNS/VPN or try again later.
-
-Script location: `scripts/test-search.mjs`
+Script: `scripts/test-search.mjs`.
 
 ## Automated testing
-
-Stage 9 write-up: **[STAGE-9.md](STAGE-9.md)**.
 
 ```bash
 npm test
 npm run test:coverage
 ```
 
-## Project structure
+Auth HTTP is mocked with MSW in UI tests. Server unit tests: `cd server && npm test`.
 
-Quick map:
+## Project structure
 
 | Area | Purpose |
 |------|---------|
-| `src/pages/` | Route screens |
-| `src/components/` | Reusable UI |
-| `src/context/` | Auth, watchlist, theme |
+| `src/pages/` | Route screens (including Signup / Login) |
+| `src/components/` | Reusable UI, `ProtectedRoute` |
+| `src/context/` | Auth (session via API), watchlist, theme |
+| `src/api/auth.ts` | `fetch` wrappers for `/api/auth/*` |
 | `src/api/` + `src/hooks/` | External search / popular APIs |
+| `server/` | Express auth API, MongoDB users, sessions |
+| `vercel.json` | Production rewrites to Render |
+| `render.yaml` | Render Blueprint for the API |
 | `src/types/` + `src/utils/` | Data shapes and pure helpers |
-| `src/config.ts` | Central env / API config |
 
-Full folder tree, boot sequence, layers, and data flow: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**.
+Full folder tree and data flow: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** (may still describe older auth in places — prefer STAGE-10/11 for auth).
